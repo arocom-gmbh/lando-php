@@ -1,18 +1,26 @@
 FROM devwithlando/php:8.3-apache-7
 
-# Upgrade the base image packages and replace the preinstalled ImageMagick 6.
-# Install image libraries (incl. AVIF via libheif), Ghostscript for PDF, and
-# some CLI tools.
+# Upgrade the base image packages and replace the preinstalled ImageMagick 6
+# and the MariaDB client. Install image libraries (incl. AVIF via libheif),
+# Ghostscript for PDF, the Oracle MySQL client and some CLI tools.
+# The MariaDB client verifies the server certificate by default and fails
+# against the self-signed one MySQL 8.0 generates.
+# RPM-GPG-KEY-mysql-2025 is the same key as RPM-GPG-KEY-mysql-2023, but only
+# this copy carries the extended expiry date.
 RUN apt-get update -qq && \
     apt-get upgrade -y -qq && \
-    apt-get purge -y -qq 'libmagickwand*' && \
+    apt-get purge -y -qq 'libmagickwand*' default-mysql-client 'mariadb-client*' && \
     apt-get autoremove -y -qq && \
     rm -rf /etc/ImageMagick-6 && \
+    curl -fsSL https://repo.mysql.com/RPM-GPG-KEY-mysql-2025 | gpg --dearmor -o /usr/share/keyrings/mysql.gpg && \
+    echo "deb [signed-by=/usr/share/keyrings/mysql.gpg] http://repo.mysql.com/apt/debian trixie mysql-8.4-lts" > /etc/apt/sources.list.d/mysql.list && \
+    apt-get update -qq && \
     apt-get install -y -qq \
         libheif-dev libheif-plugin-aomenc libheif-plugin-dav1d \
         libjpeg-dev libpng-dev libwebp-dev \
         ghostscript \
         jpegoptim optipng pngquant webp \
+        mysql-client \
         jq yq mycli sudo && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
